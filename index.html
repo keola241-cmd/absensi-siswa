@@ -6,6 +6,7 @@
   <title>EduAbsen QR — Portal Terpisah Guru, Siswa &amp; Orang Tua</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -787,6 +788,16 @@
     const CHANNEL_NAME = "EDUABSEN_QR_ROLE_CHANNEL_V1";
     const THEME_KEY = "EDUABSEN_THEME_MODE_V1";
 
+    // Ganti dengan Project URL & anon public key dari Supabase Dashboard > Project Settings > API
+    const SUPABASE_URL = "GANTI_DENGAN_PROJECT_URL_SUPABASE";
+    const SUPABASE_ANON_KEY = "GANTI_DENGAN_ANON_KEY_SUPABASE";
+    const SUPABASE_ROW_ID = "main";
+
+    const supabaseClient =
+      window.supabase && SUPABASE_URL.startsWith("https://")
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
     const STATUS_META = {
       ON_TIME: {
         label: "Tepat Waktu",
@@ -1148,8 +1159,36 @@
         if (notifyPeers && broadcastCh) {
           broadcastCh.postMessage({ type: "STATE_UPDATED" });
         }
+        // Simpan otomatis ke Supabase jika sudah dikonfigurasi
+        if (supabaseClient) {
+          supabaseClient
+            .from("app_state")
+            .upsert({ id: SUPABASE_ROW_ID, data: nextState, updated_at: new Date().toISOString() })
+            .then(({ error }) => {
+              if (error) console.error("Gagal simpan ke Supabase:", error);
+            });
+        }
       } catch (err) {
         console.error("Error menyimpan state:", err);
+      }
+    }
+
+    async function loadStateFromSupabase() {
+      if (!supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from("app_state")
+          .select("data")
+          .eq("id", SUPABASE_ROW_ID)
+          .maybeSingle();
+
+        if (!error && data && data.data) {
+          appState = { ...createEmptyState(), ...data.data };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+          renderAll();
+        }
+      } catch (err) {
+        console.error("Gagal memuat dari Supabase:", err);
       }
     }
 
@@ -2464,6 +2503,8 @@
         }
       })();
       applyTheme(savedTheme);
+      // Ambil data terbaru dari Supabase saat halaman dibuka
+      loadStateFromSupabase();
     });
   </script>
 </body>
