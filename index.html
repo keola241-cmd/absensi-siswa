@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rumah Pintar Salatiga. Absensi Siswa</title>
+  <title>Absensi Rumah Pintar Salatiga</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -87,7 +87,7 @@
           <span>🔒</span>
           <span>Akses Terpisah Berdasarkan Peran</span>
         </div>
-        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Absensi Siswa Rumah Pintar Salatiga</h1>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Absensi Rumah Pintar Salatiga</h1>
         <p class="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
           Setiap peran masuk ke portalnya masing-masing. Orang tua hanya dapat melapor ketidakhadiran anak, siswa hanya mengakses pemindai QR, dan guru memiliki akses penuh ke seluruh dashboard.
         </p>
@@ -178,6 +178,9 @@
                 <h1 id="active-portal-title" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Portal Guru</h1>
                 <span id="active-role-pill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
                   Akses Penuh
+                </span>
+                <span id="supabase-sync-pill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                  Supabase: Cek...
                 </span>
               </div>
               <p class="text-xs text-slate-500 flex items-center gap-1.5">
@@ -1161,20 +1164,118 @@
         }
         // Simpan otomatis ke Supabase jika sudah dikonfigurasi
         if (supabaseClient) {
-          supabaseClient
+          updateSupabaseSyncBadge("Menyimpan...", "bg-amber-100 text-amber-800");
+          return supabaseClient
             .from("app_state")
-            .upsert({ id: SUPABASE_ROW_ID, data: nextState, updated_at: new Date().toISOString() })
+            .upsert(
+              { id: SUPABASE_ROW_ID, data: nextState, updated_at: new Date().toISOString() },
+              { onConflict: "id" }
+            )
             .then(({ error }) => {
-              if (error) console.error("Gagal simpan ke Supabase:", error);
+              if (error) {
+                console.error("Gagal simpan ke Supabase:", error);
+                updateSupabaseSyncBadge("Supabase Error", "bg-rose-100 text-rose-800");
+                showToast(`Gagal simpan Supabase: ${error.message}`, "error");
+              } else {
+                updateSupabaseSyncBadge("Supabase Terhubung", "bg-emerald-100 text-emerald-800");
+              }
             });
+        } else {
+          updateSupabaseSyncBadge("Lokal Saja", "bg-slate-100 text-slate-600");
         }
       } catch (err) {
         console.error("Error menyimpan state:", err);
       }
+      return Promise.resolve();
+    }
+
+    function updateSupabaseSyncBadge(text, badgeClass) {
+      const el = document.getElementById("supabase-sync-pill");
+      if (!el) return;
+      el.textContent = text;
+      el.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full ${badgeClass}`;
+    }
+
+    function subscribeSupabaseRealtime() {
+      if (!supabaseClient || typeof supabaseClient.channel !== "function") return;
+      try {
+        supabaseClient
+          .channel("app_state_realtime")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "app_state", filter: `id=eq.${SUPABASE_ROW_ID}` },
+            (payload) => {
+              const incoming = payload && payload.new && payload.new.data;
+              if (incoming) {
+                appState = { ...createEmptyState(), ...incoming };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                updateSupabaseSyncBadge("Supabase Terhubung", "bg-emerald-100 text-emerald-800");
+                renderAll();
+              }
+            }
+          )
+          .subscribe();
+      } catch (err) {
+        console.warn("Realtime subscription tidak aktif:", err);
+      }
     }
 
     async function loadStateFromSupabase() {
-      if (!supabaseClient) return;
+      if (!supabaseClient) {
+        updateSupabaseSyncBadge("Lokal Saja", "bg-slate-100 text-slate-600");
+        console.warn("Supabase belum aktif. Pastikan SUPABASE_URL dan SUPABASE_ANON_KEY sudah diisi dengan benar.");
+        return;
+      }
+      try {
+        updateSupabaseSyncBadge("Memuat...", "bg-sky-100 text-sky-800");
+        const { data, error } = await supabaseClient
+          .from("app_state")
+          .select("data")
+          .eq("id", SUPABASE_ROW_ID)
+          .maybeSingle();
+
+        if (error) {
+          console.error("Gagal membaca Supabase:", error);
+          updateSupabaseSyncBadge("Supabase Error", "bg-rose-100 text-rose-800");
+          showToast(`Gagal baca Supabase: ${error.message}`, "error");
+          return;
+        }
+
+        if (data && data.data) {
+          appState = { ...createEmptyState(), ...data.data };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+          updateSupabaseSyncBadge("Supabase Terhubung", "bg-emerald-100 text-emerald-800");
+          console.info("Data berhasil dimuat dari Supabase.");
+          renderAll();
+        } else {
+          // Jika tabel app_state masih kosong, upload state saat ini ke Supabase
+          const { error: upsertErr } = await supabaseClient
+            .from("app_state")
+            .upsert(
+              { id: SUPABASE_ROW_ID, data: appState, updated_at: new Date().toISOString() },
+              { onConflict: "id" }
+            );
+          if (upsertErr) {
+            console.error("Gagal inisialisasi data ke Supabase:", upsertErr);
+            updateSupabaseSyncBadge("Supabase Error", "bg-rose-100 text-rose-800");
+            showToast(`Gagal inisialisasi Supabase: ${upsertErr.message}`, "error");
+          } else {
+            updateSupabaseSyncBadge("Supabase Terhubung", "bg-emerald-100 text-emerald-800");
+            console.info("Baris awal 'main' berhasil dibuat di Supabase.");
+          }
+        }
+        subscribeSupabaseRealtime();
+      } catch (err) {
+        console.error("Gagal memuat dari Supabase:", err);
+        updateSupabaseSyncBadge("Supabase Error", "bg-rose-100 text-rose-800");
+      }
+    }
+
+    async function loadStateFromSupabase() {
+      if (!supabaseClient) {
+        console.warn("Supabase belum aktif. Pastikan SUPABASE_URL dan SUPABASE_ANON_KEY sudah diisi dengan benar.");
+        return;
+      }
       try {
         const { data, error } = await supabaseClient
           .from("app_state")
@@ -1182,10 +1283,26 @@
           .eq("id", SUPABASE_ROW_ID)
           .maybeSingle();
 
-        if (!error && data && data.data) {
+        if (error) {
+          console.error("Gagal membaca Supabase:", error);
+          return;
+        }
+
+        if (data && data.data) {
           appState = { ...createEmptyState(), ...data.data };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+          console.info("Data berhasil dimuat dari Supabase.");
           renderAll();
+        } else {
+          // Jika tabel app_state masih kosong, upload state saat ini ke Supabase
+          const { error: upsertErr } = await supabaseClient
+            .from("app_state")
+            .upsert({ id: SUPABASE_ROW_ID, data: appState, updated_at: new Date().toISOString() });
+          if (upsertErr) {
+            console.error("Gagal inisialisasi data ke Supabase:", upsertErr);
+          } else {
+            console.info("Baris awal 'main' berhasil dibuat di Supabase.");
+          }
         }
       } catch (err) {
         console.error("Gagal memuat dari Supabase:", err);
