@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Absensi Siswa RUmah Pintar Salatiga</title>
+  <title>EduAbsen QR — Portal Terpisah Guru, Siswa &amp; Orang Tua</title>
+  <!-- Icon / Favicon Web (tampil di tab browser laptop & HP) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M18 20h10v10H18zm18 0h10v10H36zM18 36h10v10H18z' fill='white'/%3E%3Cpath d='M36 40l4 4 8-9' stroke='%2334d399' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M18 20h10v10H18zm18 0h10v10H36zM18 36h10v10H18z' fill='white'/%3E%3Cpath d='M36 40l4 4 8-9' stroke='%2334d399' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#4f46e5" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -71,6 +75,97 @@
     body.dark-mode tr:hover {
       background-color: rgba(51, 65, 85, 0.5) !important;
     }
+
+    /* Penyesuaian Antarmuka Khusus Mobile (HP) */
+    @media (max-width: 640px) {
+      /* Pastikan area tap nyaman & teks mudah dibaca di layar kecil */
+      button,
+      input,
+      select,
+      textarea {
+        touch-action: manipulation;
+      }
+
+      /* Cegah iOS auto-zoom saat mengetuk kolom input */
+      input,
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+
+      /* Padding header & kontainer utama lebih ringkas di HP */
+      header > div {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+      }
+      main {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        padding-top: 1rem;
+        padding-bottom: 1.5rem;
+      }
+
+      /* Tombol aksi di header mudah di-tap dan tersusun rapi */
+      #teacher-header-actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      /* Kalender lebih ringkas & tetap terbaca di layar HP */
+      #calendar-grid,
+      #class-calendar-grid {
+        gap: 0.25rem !important;
+      }
+      #calendar-grid > button,
+      #calendar-grid > div,
+      #class-calendar-grid > button,
+      #class-calendar-grid > div {
+        height: 3.1rem !important;
+        padding: 0.25rem !important;
+        border-radius: 0.65rem !important;
+      }
+
+      /* Tabel responsif bisa digeser horizontal dengan mulus di HP */
+      .overflow-x-auto {
+        -webkit-overflow-scrolling: touch;
+      }
+      table th,
+      table td {
+        padding-left: 0.6rem !important;
+        padding-right: 0.6rem !important;
+      }
+
+      /* Modal lebih pas dengan layar HP */
+      #add-class-modal > div,
+      #add-student-modal > div,
+      #student-profile-modal > div,
+      #reset-confirm-modal > div,
+      #parent-message-modal > div,
+      #matrix-modal > div {
+        max-height: 92vh;
+        border-radius: 1.25rem;
+      }
+      #matrix-modal > div > div:first-child {
+        padding: 1rem;
+      }
+      #matrix-modal > div > div:last-child {
+        padding: 0.75rem;
+      }
+
+      /* Pemindai QR sedikit lebih kompak di HP */
+      #qr-reader {
+        min-height: 220px !important;
+      }
+
+      /* Toast muncul lebih rapi di bagian bawah layar HP */
+      #toast-container {
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: 0.75rem;
+        max-width: none;
+        padding: 0;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen antialiased selection:bg-indigo-600 selection:text-white">
@@ -87,7 +182,7 @@
           <span>🔒</span>
           <span>Akses Terpisah Berdasarkan Peran</span>
         </div>
-        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Absensi Rumah Pintar Salatiga</h1>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">EduAbsen QR Terpadu</h1>
         <p class="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
           Setiap peran masuk ke portalnya masing-masing. Orang tua hanya dapat melapor ketidakhadiran anak, siswa hanya mengakses pemindai QR, dan guru memiliki akses penuh ke seluruh dashboard.
         </p>
@@ -2647,6 +2742,12 @@
         }
       })();
       applyTheme(savedTheme);
+      // Dukungan link langsung per peran: ?role=parent / ?role=student / ?role=teacher
+      const params = new URLSearchParams(window.location.search);
+      const urlRole = params.get("role");
+      if (urlRole && ["parent", "student", "teacher"].includes(urlRole)) {
+        selectRolePortal(urlRole);
+      }
       // Ambil data terbaru dari Supabase saat halaman dibuka
       loadStateFromSupabase();
     });
