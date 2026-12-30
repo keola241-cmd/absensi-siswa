@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EduAbsen QR — Portal Terpisah Guru, Siswa &amp; Orang Tua</title>
+  <title>Absensi Rumah Pintar Salatiga</title>
   <!-- Icon / Favicon Web (tampil di tab browser laptop & HP) -->
-  <link rel="icon" type="png" href="./logo.png" />
-  <link rel="apple-touch-icon" href="./logo.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M18 20h10v10H18zm18 0h10v10H36zM18 36h10v10H18z' fill='white'/%3E%3Cpath d='M36 40l4 4 8-9' stroke='%2334d399' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M18 20h10v10H18zm18 0h10v10H36zM18 36h10v10H18z' fill='white'/%3E%3Cpath d='M36 40l4 4 8-9' stroke='%2334d399' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
   <meta name="theme-color" content="#4f46e5" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -74,6 +74,23 @@
     }
     body.dark-mode tr:hover {
       background-color: rgba(51, 65, 85, 0.5) !important;
+    }
+
+    /* Perbaikan Mode Gelap untuk pilihan alasan di Portal Orang Tua agar tetap berwarna saat dipilih */
+    body.dark-mode input[name="parentReason"][value="SICK"]:checked + div {
+      background-color: rgba(245, 158, 11, 0.22) !important;
+      border-color: #f59e0b !important;
+      color: #fef3c7 !important;
+    }
+    body.dark-mode input[name="parentReason"][value="FAMILY_EVENT"]:checked + div {
+      background-color: rgba(99, 102, 241, 0.25) !important;
+      border-color: #818cf8 !important;
+      color: #e0e7ff !important;
+    }
+    body.dark-mode input[name="parentReason"][value="OTHER_EXCUSED"]:checked + div {
+      background-color: rgba(168, 85, 247, 0.25) !important;
+      border-color: #c084fc !important;
+      color: #f3e8ff !important;
     }
 
     /* Penyesuaian Antarmuka Khusus Mobile (HP) */
@@ -145,6 +162,12 @@
         max-height: 92vh;
         border-radius: 1.25rem;
       }
+      #student-profile-modal .sticky {
+        padding: 1rem !important;
+      }
+      #modal-student-body {
+        padding: 1rem !important;
+      }
       #matrix-modal > div > div:first-child {
         padding: 1rem;
       }
@@ -182,7 +205,7 @@
           <span>🔒</span>
           <span>Akses Terpisah Berdasarkan Peran</span>
         </div>
-        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">EduAbsen QR Terpadu</h1>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Absensi Siswa RUmah Pintar Salatiga</h1>
         <p class="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
           Setiap peran masuk ke portalnya masing-masing. Orang tua hanya dapat melapor ketidakhadiran anak, siswa hanya mengakses pemindai QR, dan guru memiliki akses penuh ke seluruh dashboard.
         </p>
@@ -2278,15 +2301,15 @@
           <div class="space-y-2">
             <div class="text-xs font-bold text-slate-700">Alasan Keterlambatan:</div>
             <div class="flex flex-wrap gap-2">${presetsHtml}</div>
-            <div class="flex gap-2 pt-1">
+            <div class="flex flex-col sm:flex-row gap-2 pt-1">
               <input
                 id="modal-custom-late-reason"
                 type="text"
                 value="${todayRec && todayRec.status === "LATE" && todayRec.note ? todayRec.note : ""}"
                 placeholder="Tulis alasan keterlambatan..."
-                class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                class="w-full sm:flex-1 px-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 text-xs bg-white"
               />
-              <button type="button" onclick="saveLateReasonForStudent('${st.id}', document.getElementById('modal-custom-late-reason').value, '${activeDate}')" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+              <button type="button" onclick="saveLateReasonForStudent('${st.id}', document.getElementById('modal-custom-late-reason').value, '${activeDate}')" class="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shrink-0">
                 Simpan Terlambat
               </button>
             </div>
